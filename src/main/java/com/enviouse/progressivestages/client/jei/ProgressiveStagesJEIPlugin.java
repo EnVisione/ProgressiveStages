@@ -27,9 +27,9 @@ import org.slf4j.Logger;
 
 import java.util.ArrayList;
 import java.util.Collection;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
-import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -48,8 +48,8 @@ public class ProgressiveStagesJEIPlugin implements IModPlugin {
 
     private static IJeiRuntime jeiRuntime = null;
     private static IIngredientManager ingredientManager = null;
-    private static final AtomicBoolean refreshQueued = new AtomicBoolean(false);
-    private static boolean listenerRegistered = false;
+    private static final JeiRefreshQueue REFRESH_QUEUE = new JeiRefreshQueue();
+    private static IIngredientManager registeredManager = null;
 
     @Override
     public ResourceLocation getPluginUid() {
@@ -60,6 +60,7 @@ public class ProgressiveStagesJEIPlugin implements IModPlugin {
     public void onRuntimeAvailable(IJeiRuntime runtime) {
         LOGGER.info("[ProgressiveStages] JEI runtime available");
         if (!StageConfig.isJeiEnabled()) {
+            onRuntimeUnavailable();
             LOGGER.info("[ProgressiveStages] JEI integration is disabled in config");
             return;
         }
@@ -74,17 +75,18 @@ public class ProgressiveStagesJEIPlugin implements IModPlugin {
 
         // Register an ingredient listener so we react to live add/remove notifications
         // (e.g., reloads, dynamic recipes). Some JEI builds don't expose this — be defensive.
-        if (!listenerRegistered) {
+        IIngredientManager currentManager = ingredientManager;
+        if (registeredManager != currentManager) {
             try {
-                ingredientManager.registerIngredientListener(new IIngredientManager.IIngredientListener() {
+                currentManager.registerIngredientListener(new IIngredientManager.IIngredientListener() {
                     @Override public <V> void onIngredientsAdded(IIngredientHelper<V> helper, Collection<ITypedIngredient<V>> ingredients) {
-                        scheduleRefresh();
+                        if (ingredientManager == currentManager) scheduleRefresh();
                     }
                     @Override public <V> void onIngredientsRemoved(IIngredientHelper<V> helper, Collection<ITypedIngredient<V>> ingredients) {
-                        scheduleRefresh();
+                        if (ingredientManager == currentManager) scheduleRefresh();
                     }
                 });
-                listenerRegistered = true;
+                registeredManager = currentManager;
                 LOGGER.debug("[ProgressiveStages] Registered JEI ingredient listener");
             } catch (Throwable t) {
                 LOGGER.debug("[ProgressiveStages] Could not register JEI ingredient listener (API surface differs): {}", t.getMessage());
@@ -100,6 +102,8 @@ public class ProgressiveStagesJEIPlugin implements IModPlugin {
     public void onRuntimeUnavailable() {
         jeiRuntime = null;
         ingredientManager = null;
+        registeredManager = null;
+        REFRESH_QUEUE.reset();
     }
 
     /**
@@ -296,6 +300,10 @@ public class ProgressiveStagesJEIPlugin implements IModPlugin {
 
             // Get ALL registered ItemStacks from JEI and filter
             var allStacks = ingredientManager.getAllIngredients(VanillaTypes.ITEM_STACK);
+            Set<ResourceLocation> presentItemIds = new HashSet<>();
+            for (ItemStack stack : allStacks) {
+                presentItemIds.add(BuiltInRegistries.ITEM.getKey(stack.getItem()));
+            }
 
             List<ItemStack> toHide = allStacks.stream()
                 .filter(stack -> {
@@ -309,6 +317,7 @@ public class ProgressiveStagesJEIPlugin implements IModPlugin {
             // (JEI will re-register the full variants on next reload)
             List<ItemStack> toShow = new ArrayList<>();
             for (ResourceLocation itemId : unlockedItemIds) {
+                if (presentItemIds.contains(itemId)) continue;
                 var itemOpt = BuiltInRegistries.ITEM.getOptional(itemId);
                 if (itemOpt.isPresent()) {
                     toShow.add(new ItemStack(itemOpt.get()));
@@ -372,8 +381,6 @@ public class ProgressiveStagesJEIPlugin implements IModPlugin {
             // Reapply / release recipe-id recipe hiding ([recipes].locked_ids).
             hideLockedRecipesJei();
 
-            // Force JEI to rebuild its filter so removed entries actually disappear.
-            notifyJeiIngredientFilter(jeiRuntime);
         } catch (Exception e) {
             LOGGER.debug("[ProgressiveStages] Error refreshing JEI: {}", e.getMessage());
         }
@@ -470,6 +477,15 @@ public class ProgressiveStagesJEIPlugin implements IModPlugin {
 
         List<FluidStack> toHide = new ArrayList<>();
         List<FluidStack> toShow = new ArrayList<>();
+        Set<ResourceLocation> presentFluidIds = new HashSet<>();
+        for (FluidStack stack : ingredientManager.getAllIngredients(mezz.jei.api.neoforge.NeoForgeTypes.FLUID_STACK)) {
+            ResourceLocation id = BuiltInRegistries.FLUID.getKey(stack.getFluid());
+            presentFluidIds.add(id);
+            if (!StageConfig.isShowLockedRecipes()
+                && (ClientLockCache.isFluidLocked(id) || ClientLockCache.isModLocked(id.getNamespace()))) {
+                toHide.add(stack);
+            }
+        }
 
         for (Fluid fluid : BuiltInRegistries.FLUID) {
             ResourceLocation fluidId = BuiltInRegistries.FLUID.getKey(fluid);
@@ -477,9 +493,9 @@ public class ProgressiveStagesJEIPlugin implements IModPlugin {
 
             boolean locked = ClientLockCache.isFluidLocked(fluidId)
                 || ClientLockCache.isModLocked(fluidId.getNamespace());
-            FluidStack stack = new FluidStack(fluid, 1000);
-            if (locked && !StageConfig.isShowLockedRecipes()) toHide.add(stack);
-            else toShow.add(stack);
+            if ((!locked || StageConfig.isShowLockedRecipes()) && !presentFluidIds.contains(fluidId)) {
+                toShow.add(new FluidStack(fluid, 1000));
+            }
         }
 
         try {
@@ -501,30 +517,29 @@ public class ProgressiveStagesJEIPlugin implements IModPlugin {
         return jeiRuntime != null;
     }
 
-    /**
-     * Coalesce simultaneous refresh calls and run two passes — the second exists because
-     * JEI's IngredientBlacklistInternal.onIngredientsAdded clears blacklist for newly-added
-     * stacks, which would un-hide locked items added during the first pass.
-     */
+    /** Keep the guard active through both passes while JEI synchronously notifies ingredient listeners. */
     public static void scheduleRefresh() {
         if (!StageConfig.isJeiEnabled()) {
             return;
         }
-        if (!refreshQueued.compareAndSet(false, true)) return;
         try {
             Minecraft mc = Minecraft.getInstance();
-            mc.execute(() -> {
-                refreshQueued.set(false);
-                try { refreshJei(); } catch (Throwable t) { LOGGER.debug("[ProgressiveStages] JEI first-pass refresh failed: {}", t.getMessage()); }
-                // Second pass — JEI clears blacklist on add, so reapply.
-                mc.execute(() -> {
-                    try { refreshJei(); } catch (Throwable t) { LOGGER.debug("[ProgressiveStages] JEI second-pass refresh failed: {}", t.getMessage()); }
+            REFRESH_QUEUE.schedule(mc::tell,
+                () -> refreshPass("first"),
+                () -> {
+                    refreshPass("second");
                     notifyJeiIngredientFilter(jeiRuntime);
                 });
-            });
         } catch (Throwable t) {
-            refreshQueued.set(false);
             LOGGER.debug("[ProgressiveStages] Failed to schedule JEI refresh: {}", t.getMessage());
+        }
+    }
+
+    private static void refreshPass(String pass) {
+        try {
+            refreshJei();
+        } catch (Throwable t) {
+            LOGGER.debug("[ProgressiveStages] JEI {}-pass refresh failed: {}", pass, t.getMessage());
         }
     }
 
