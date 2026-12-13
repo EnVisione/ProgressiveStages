@@ -2,6 +2,7 @@ package com.enviouse.progressivestages.client.editor;
 
 import org.junit.jupiter.api.Test;
 
+import javax.imageio.ImageIO;
 import java.nio.charset.StandardCharsets;
 
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -14,7 +15,6 @@ class PackagedEditorAssetsTest {
         String html = resource("index.html");
         String css = resource("app.css");
         String script = resource("app.js");
-        String favicon = resource("favicon.svg");
         assertTrue(script.contains("Apply changes"));
         assertTrue(script.contains("progressivestages.editor.secret"));
         assertTrue(script.contains("This tab does not have a Minecraft editor session"));
@@ -27,18 +27,20 @@ class PackagedEditorAssetsTest {
         assertTrue(script.contains("Registry"));
         assertTrue(script.contains("Player UI"));
         assertTrue(script.contains("Rewards"));
-        assertTrue(script.contains("ProgressiveStages lock logo"));
+        assertTrue(script.contains("/logo.png"));
         assertFalse(script.contains("Stage studio"));
         assertFalse(script.contains("Inspector"));
         assertTrue(html.contains("app.js"));
-        assertTrue(html.contains("favicon.svg"));
-        assertTrue(favicon.contains("<svg"));
+        assertTrue(html.contains("href=\"/logo.png\" type=\"image/png\""));
         assertTrue(css.contains("prefers-reduced-motion"));
         assertFalse(html.contains("https://"));
         assertFalse(css.contains("url(http"));
         assertFalse(script.contains("fetch(\"http"));
         assertFalse(script.contains("legacy.js"));
-        assertNotNull(PackagedEditorAssetsTest.class.getResourceAsStream("/progressivestages.png"));
+        try (var logo = PackagedEditorAssetsTest.class.getResourceAsStream("/progressivestages.png")) {
+            assertNotNull(logo);
+            assertNotNull(ImageIO.read(logo));
+        }
     }
 
     @Test

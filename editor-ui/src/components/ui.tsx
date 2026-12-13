@@ -287,9 +287,9 @@ export function NoticeCenter() {
 }
 
 export function LoadingScreen({ message }: { message: string }) {
-  return <main className="loading-screen"><img src="/favicon.svg" alt="ProgressiveStages lock logo"/><div className="loading-ring"/><h1>ProgressiveStages</h1><p>{message}</p></main>;
+  return <main className="loading-screen"><img src="/logo.png" alt="ProgressiveStages logo"/><div className="loading-ring"/><h1>ProgressiveStages</h1><p>{message}</p></main>;
 }
 
 export function ErrorScreen({ message, retry }: { message: string; retry: () => void }) {
-  return <main className="loading-screen error-screen"><img src="/favicon.svg" alt="ProgressiveStages lock logo"/><Badge tone="danger">Connection problem</Badge><h1>The editor could not start</h1><p>{message}</p><Button tone="primary" onClick={retry}>Try again</Button></main>;
+  return <main className="loading-screen error-screen"><img src="/logo.png" alt="ProgressiveStages logo"/><Badge tone="danger">Connection problem</Badge><h1>The editor could not start</h1><p>{message}</p><Button tone="primary" onClick={retry}>Try again</Button></main>;
 }

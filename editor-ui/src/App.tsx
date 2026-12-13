@@ -26,7 +26,7 @@ export function App() {
   if (!boot) return <LoadingScreen message={busy || "Connecting to Minecraft"}/>;
   return <div className={`editor-app page-${page}`}>
     <header className="app-header">
-      <button className="brand-button" onClick={() => setPage("stages")}><img src="/favicon.svg" alt=""/><strong>ProgressiveStages</strong></button>
+      <button className="brand-button" onClick={() => setPage("stages")}><img src="/logo.png" alt=""/><strong>ProgressiveStages</strong></button>
       <nav className="top-navigation" aria-label="Editor pages">{NAVIGATION.map(item => <button key={item.id} title={`Open ${item.label}`} className={page === item.id ? "active" : ""} onClick={() => setPage(item.id as PageId)}><Icon name={item.icon} size={16}/><span>{item.label}</span></button>)}</nav>
       <div className="header-actions">
         <span className="save-state"><i/>{busy || (boot.draft.diff.length ? `${boot.draft.diff.length} change${boot.draft.diff.length === 1 ? "" : "s"}` : "Saved")}</span>
