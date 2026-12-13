@@ -1,7 +1,5 @@
 # ProgressiveStages
 
-![ProgressiveStages logo](src/main/resources/progressivestages.png)
-
 A NeoForge mod for Minecraft 1.21.1 that gives modpack developers complete control over stage-based progression. Define stages as TOML files; ProgressiveStages locks items, blocks, entities, fluids, dimensions, recipes, enchantments, crops, mob spawns, pets, regions, structures, screens, and player interactions until the player has earned the right stage(s).
 
 **ProgressiveStages 3.1.0** adds an in-game stage guide, a fuller web editor, independent structure entry and protection rules, configurable block overrides, and safe movement defaults.
