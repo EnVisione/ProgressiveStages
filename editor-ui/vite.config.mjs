@@ -1,4 +1,5 @@
-import { createReadStream } from "node:fs";
+import { readFile } from "node:fs/promises";
+import { fileURLToPath } from "node:url";
 import { defineConfig } from "vite";
 import react from "@vitejs/plugin-react";
 
@@ -7,23 +8,21 @@ export default defineConfig({
     react(),
     {
       name: "progressivestages-logo",
-      configureServer(server) {
-        const logo = new URL("../src/main/resources/progressivestages.png", import.meta.url);
+      async configureServer(server) {
+        const logo = await readFile(new URL("../src/main/resources/progressivestages.png", import.meta.url));
         server.middlewares.use((request, response, next) => {
-          if (request.method !== "GET" || request.url !== "/logo.png") return next();
-          const stream = createReadStream(logo);
-          stream.once("error", next);
-          stream.once("open", () => {
-            response.setHeader("Content-Type", "image/png");
-            stream.pipe(response);
-          });
+          const path = request.url?.split("?", 1)[0];
+          if (path !== "/logo.png" || (request.method !== "GET" && request.method !== "HEAD")) return next();
+          response.setHeader("Content-Type", "image/png");
+          response.setHeader("Content-Length", logo.length);
+          response.end(request.method === "HEAD" ? undefined : logo);
         });
       }
     }
   ],
   base: "/",
   build: {
-    outDir: new URL("../src/main/resources/assets/progressivestages/editor", import.meta.url).pathname,
+    outDir: fileURLToPath(new URL("../src/main/resources/assets/progressivestages/editor", import.meta.url)),
     emptyOutDir: true,
     sourcemap: false,
     cssCodeSplit: false,
