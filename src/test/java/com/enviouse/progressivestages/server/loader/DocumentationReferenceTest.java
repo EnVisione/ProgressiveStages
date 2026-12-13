@@ -80,14 +80,14 @@ class DocumentationReferenceTest {
 
     @Test
     void releasePresentationFilesAreConnected() throws IOException {
-        String readme = Files.readString(PROJECT.resolve("README.md"));
+        String documentationIndex = Files.readString(PROJECT.resolve("docs/README.md"));
         String releaseDocument = Files.readString(PROJECT.resolve("docs/release/3.0.1/documentation.md"));
         String metadata = Files.readString(PROJECT.resolve("src/main/templates/META-INF/neoforge.mods.toml"));
 
         assertTrue(Files.size(PROJECT.resolve("src/main/resources/progressivestages.png")) > 0);
         assertTrue(metadata.contains("logoFile=\"progressivestages.png\""));
         assertTrue(metadata.contains("displayURL=\"https://www.curseforge.com/minecraft/mc-mods/progressivestages\""));
-        assertTrue(readme.contains("[CurseForge 3.0 Description](docs/release/3.0.1/documentation.md)"));
+        assertTrue(documentationIndex.contains("[CurseForge 3.0 Description](release/3.0.1/documentation.md)"));
         assertTrue(releaseDocument.contains("# ProgressiveStages 3.0"));
         assertTrue(releaseDocument.contains("config/progressivestages/stages/"));
     }

@@ -24,7 +24,7 @@ class RehaulDocumentationTest {
             assertTrue(guide.contains("\n" + feature + ". "), "Missing feature " + feature);
         }
         assertTrue(Files.readString(PROJECT.resolve("DOCUMENTATION.md")).contains("docs/rehaul/3.0.1/documentation.md"));
-        assertTrue(Files.readString(PROJECT.resolve("README.md")).contains("[Progression rehaul guide](docs/rehaul/3.0.1/documentation.md)"));
+        assertTrue(Files.readString(PROJECT.resolve("docs/README.md")).contains("[Progression rehaul guide](rehaul/3.0.1/documentation.md)"));
         String diamondReference = DefaultStageTemplates.diamondAge();
         assertTrue(diamondReference.contains("docs/rehaul/3.0.1/documentation.md"));
         assertTrue(diamondReference.contains("docs/structures/3.0.1/documentation.md"));
