@@ -6,6 +6,7 @@ Use this page to find the maintained product and contributor documentation.
 
 - [Project overview and installation](../README.md)
 - [Configuration and technical documentation](../DOCUMENTATION.md)
+- [Developer docs & future customization path (`4.0` on `ProgressiveCore`)](dev/README.md)
 - [Project wiki](https://github.com/MCEnvision/ProgressiveStages/wiki)
 
 ## Common tasks
